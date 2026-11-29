@@ -6,7 +6,7 @@
 
 <p align="center">
   Remove foreign-language dubs and commentary tracks from your movies and shows.<br>
-  Lossless, and nothing changes until you say so.
+  Lossless: video and the remaining audio are left untouched.
 </p>
 
 <p align="center">
@@ -39,17 +39,17 @@ python3 dubstrip.py
 
 1. Drag your folders (or single episodes) onto the window.
 2. Click the flags of the languages you want to keep.
-3. Click **Scan library** and untick anything you want to keep.
-4. Click **Preview removal** to see what will happen, then switch to **Apply** and click
-   **Remove selected tracks**.
+3. Click **Scan library**. Each episode shows the languages it has; untick anything you want to keep.
+4. Click **Remove selected tracks** and confirm.
 
 Prefer the command line? `find_foreign_audio.py` and `remove_foreign_audio.py` do the same job
-(run them with `--help`).
+(run them with `--help`). They also have a dry-run mode.
 
 ## Safety
 
-DubStrip starts in preview mode, re-checks every file before changing it, never removes the last
-audio track, and only replaces a file after the new copy has been verified. Still, keep backups of
+DubStrip asks before it changes anything, re-checks every file right before changing it, never
+removes a language you chose to keep or the last audio track, and only replaces a file after the
+new copy has been verified. Still, keep backups of
 anything you can't replace.
 
 ## License

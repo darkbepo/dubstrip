@@ -64,7 +64,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QListWidget, QListWidgetItem, QFileDialog, QTreeWidget, QTreeWidgetItem, QLineEdit,
-    QComboBox, QSpinBox, QCheckBox, QRadioButton, QButtonGroup, QProgressBar,
+    QComboBox, QSpinBox, QCheckBox, QProgressBar,
     QPlainTextEdit, QSplitter, QFrame, QMessageBox, QLayout, QHeaderView, QSizePolicy,
     QToolButton, QStyleFactory, QAbstractItemView, QScrollArea, QGridLayout,
 )
@@ -763,7 +763,7 @@ class MainWindow(QMainWindow):
         hdr.setSectionResizeMode(2, QHeaderView.Stretch)
         hdr.setSectionResizeMode(3, QHeaderView.ResizeToContents)
         hdr.setStretchLastSection(False)
-        self.tree.setColumnWidth(0, 420)
+        self.tree.setColumnWidth(0, 360)
         self.tree.itemChanged.connect(self.on_item_changed)
         ml.addWidget(self.tree, 1)
         cols.addWidget(mid)
@@ -825,22 +825,6 @@ class MainWindow(QMainWindow):
         self.tag_chk.toggled.connect(self._on_settings_changed)
         rl.addWidget(self.tag_chk)
 
-        rl.addWidget(self._divider())
-        rl.addWidget(self._section_label("Removal mode"))
-        self.mode_group = QButtonGroup(self)
-        self.dry_radio = QRadioButton("Dry run — preview only, nothing written")
-        self.apply_radio = QRadioButton("Apply — rewrite files")
-        self.mode_group.addButton(self.dry_radio)
-        self.mode_group.addButton(self.apply_radio)
-        self.dry_radio.toggled.connect(self._on_mode_changed)
-        rl.addWidget(self.dry_radio)
-        rl.addWidget(self.apply_radio)
-        safety = QLabel("Every file is re-checked before removal. Kept languages and the last "
-                        "remaining audio track are never removed; originals are only replaced "
-                        "after the new file is verified.")
-        safety.setObjectName("muted")
-        safety.setWordWrap(True)
-        rl.addWidget(safety)
         rl.addStretch(1)
         self.selection_lbl = QLabel("")
         self.selection_lbl.setObjectName("muted")
@@ -971,7 +955,6 @@ class MainWindow(QMainWindow):
         self.commentary_chk.setChecked(s.value("remove_commentary", "true") == "true")
         self.tag_chk.setChecked(s.value("tag_mkv", "false") == "true" and self.tools["mkvpropedit"])
         self.tag_chk.setEnabled(self.tools["mkvpropedit"])
-        self.dry_radio.setChecked(True)  # always start in dry run, on purpose
         # The folder list deliberately starts empty on every launch.
         s.remove("folders")  # drop the list older versions saved
 
@@ -985,18 +968,10 @@ class MainWindow(QMainWindow):
         s.setValue("remove_commentary", "true" if self.commentary_chk.isChecked() else "false")
         s.setValue("tag_mkv", "true" if self.tag_chk.isChecked() else "false")
 
-    def _on_mode_changed(self, *_):
-        self._update_remove_button()
-
     def _update_remove_button(self):
-        if self.apply_radio.isChecked():
-            self.remove_btn.setText("Remove selected tracks")
-            self.remove_btn.setObjectName("danger")
-            self.remove_btn.setIcon(icon("trash", "#ffffff"))
-        else:
-            self.remove_btn.setText("Preview removal (dry run)")
-            self.remove_btn.setObjectName("primary")
-            self.remove_btn.setIcon(icon("eye", self.c("accent_text")))
+        self.remove_btn.setText("Remove selected tracks")
+        self.remove_btn.setObjectName("danger")
+        self.remove_btn.setIcon(icon("trash", "#ffffff"))
         self.remove_btn.style().unpolish(self.remove_btn)
         self.remove_btn.style().polish(self.remove_btn)
 
@@ -1132,7 +1107,14 @@ class MainWindow(QMainWindow):
             name = f"E{mf.episode:02d}  ·  {name}"
         kept = [tr for tr in mf.tracks if not tr.flagged]
         kept_txt = ", ".join(f"{tr.detected or 'und'} {tr.channels}ch {tr.codec}" for tr in kept)
-        it = QTreeWidgetItem(parent, [name, "", f"keeps: {kept_txt}" if kept_txt else "", STATUS_TEXT.get(mf.status, "")])
+        def lang_label(tr):
+            code = tr.detected or tr.language or "und"
+            code = "?" if code in ("unknown", "und", "") else code.upper()
+            return code + (" (commentary)" if tr.reason == "commentary" else "")
+        langs = " · ".join(lang_label(tr) for tr in mf.tracks)
+        it = QTreeWidgetItem(parent, [name, langs, f"keeps: {kept_txt}" if kept_txt else "",
+                                      STATUS_TEXT.get(mf.status, "")])
+        it.setToolTip(1, "Audio tracks in this file, in order: " + langs)
         it.setToolTip(0, mf.path)
         it.setToolTip(3, mf.message)
         it.setIcon(0, icon("file", t["muted"]))
@@ -1281,7 +1263,7 @@ class MainWindow(QMainWindow):
         self.export_btn.setEnabled(not busy and has_sel)
         self.remove_btn.setEnabled(not busy and tools_ok and has_sel)
         for w in (self.add_folder_btn, self.remove_folder_btn, self.tree, self.lang_chips,
-                  self.model_combo, self.workers_spin, self.commentary_chk, self.dry_radio, self.apply_radio):
+                  self.model_combo, self.workers_spin, self.commentary_chk):
             w.setEnabled(not busy)
         self.tag_chk.setEnabled(not busy and self.tools["mkvpropedit"])
         self.install_whisper_btn.setEnabled(not busy)
@@ -1445,27 +1427,25 @@ class MainWindow(QMainWindow):
         sel = [m for m in self.media if m.selected_tracks]
         if not sel:
             return
-        apply = self.apply_radio.isChecked()
         n_tracks = sum(len(m.selected_tracks) for m in sel)
-        if apply:
-            review = sum(1 for m in sel for tr in m.selected_tracks if tr.needs_review)
-            extra = (f"\n\n⚠ {review} of these track(s) could not be identified — they will be "
-                     f"re-checked and skipped if still undetectable.") if review else ""
-            box = QMessageBox(QMessageBox.Warning, APP_NAME,
-                              f"Permanently remove {n_tracks} audio track(s) from {len(sel)} file(s)?\n\n"
-                              f"Each file is re-checked and rewritten (stream copy, no re-encode). "
-                              f"This takes about as long as copying the files.{extra}",
-                              QMessageBox.Cancel, self)
-            go = box.addButton("Remove tracks", QMessageBox.DestructiveRole)
-            box.setDefaultButton(QMessageBox.Cancel)
-            box.exec()
-            if box.clickedButton() is not go:
-                return
+        review = sum(1 for m in sel for tr in m.selected_tracks if tr.needs_review)
+        extra = (f"\n\n⚠ {review} of these track(s) could not be identified — they will be "
+                 f"re-checked and skipped if still undetectable.") if review else ""
+        box = QMessageBox(QMessageBox.Warning, APP_NAME,
+                          f"Permanently remove {n_tracks} audio track(s) from {len(sel)} file(s)?\n\n"
+                          f"Each file is re-checked and rewritten (stream copy, no re-encode). "
+                          f"This takes about as long as copying the files.{extra}",
+                          QMessageBox.Cancel, self)
+        go = box.addButton("Remove tracks", QMessageBox.DestructiveRole)
+        box.setDefaultButton(QMessageBox.Cancel)
+        box.exec()
+        if box.clickedButton() is not go:
+            return
         for m in sel:
             m.status, m.message = "pending", ""
         self.log_view.clear()
         job = Job(core.remove_selected, media=self.media, keep_langs=self.lang_chips.langs(),
-                  whisper_model=self.model_combo.currentText(), apply=apply)
+                  whisper_model=self.model_combo.currentText(), apply=True)
         job.file_done.connect(self._on_file_done)
         self._start_job(job, self._on_remove_result)
 
