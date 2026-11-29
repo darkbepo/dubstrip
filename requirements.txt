@@ -1,0 +1,3 @@
+PySide6>=6.5
+# optional, only needed to identify untagged tracks:
+# faster-whisper

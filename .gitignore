@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+.env.local
+
+# runtime output
+dubstrip_error.log
+foreign_audio_list.txt
+*.tmp_audiofix.*
+
+# editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
