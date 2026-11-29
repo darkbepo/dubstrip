@@ -842,7 +842,7 @@ class MainWindow(QMainWindow):
         cols.setSizes([260, 760, 320])
 
         # Bottom: progress + log
-        vsplit = QSplitter(Qt.Vertical)
+        vsplit = self.vsplit = QSplitter(Qt.Vertical)
         vsplit.setHandleWidth(12)
         vsplit.setChildrenCollapsible(True)
         vsplit.addWidget(cols)
@@ -860,6 +860,8 @@ class MainWindow(QMainWindow):
         bl.addWidget(self.log_view, 1)
         vsplit.addWidget(bottom)
         vsplit.setStretchFactor(0, 1)
+        vsplit.setStretchFactor(1, 0)   # extra height goes to the results, not the log
+        self.log_view.setMinimumHeight(40)
         vsplit.setSizes([720, 120])
         outer.addWidget(vsplit, 1)
 
@@ -1068,6 +1070,7 @@ class MainWindow(QMainWindow):
 
         def group(parent, text, icon_name, key, detail=""):
             it = QTreeWidgetItem(parent, [text, "", detail, ""])
+            it.setToolTip(2, detail)
             it.setIcon(0, icon(icon_name, t["accent"] if icon_name in ("tv", "film") else t["muted"]))
             it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable | Qt.ItemIsAutoTristate)
             it.setCheckState(0, Qt.Unchecked)
@@ -1115,6 +1118,7 @@ class MainWindow(QMainWindow):
         it = QTreeWidgetItem(parent, [name, langs, f"keeps: {kept_txt}" if kept_txt else "",
                                       STATUS_TEXT.get(mf.status, "")])
         it.setToolTip(1, "Audio tracks in this file, in order: " + langs)
+        it.setToolTip(2, it.text(2))
         it.setToolTip(0, mf.path)
         it.setToolTip(3, mf.message)
         it.setIcon(0, icon("file", t["muted"]))
@@ -1146,6 +1150,7 @@ class MainWindow(QMainWindow):
         if tr.language in ("", "und") and tr.detected not in ("", "und", "unknown"):
             lang = f"und → {tr.detected}"
         it = QTreeWidgetItem(parent, [label, lang, f"{tr.channels}ch {tr.codec}  ·  {tr.note}", ""])
+        it.setToolTip(2, it.text(2))
         it.setData(0, ROLE_OBJ, tr)
         it.setData(0, ROLE_KIND, "track")
         it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
@@ -1505,6 +1510,34 @@ def bring_to_front(w):
         pass  # purely cosmetic — never let this stop the app
 
 
+def show_fitted(w):
+    """Opens at the preferred size when the screen has room for it,
+    otherwise maximised: on laptops (e.g. 1366x768, or 1920x1080 at 125-150%
+    scaling) a fixed 1360x820 window would run off the bottom of the screen."""
+    preferred_w, preferred_h = 1360, 820
+    screen = w.screen() or QApplication.primaryScreen()
+    avail = screen.availableGeometry() if screen else None
+    if avail is not None and (avail.width() < preferred_w + 40 or avail.height() < preferred_h + 40):
+        w.showMaximized()
+    else:
+        w.resize(preferred_w, preferred_h)
+        w.show()
+        if avail is not None:
+            frame = w.frameGeometry()          # includes the title bar once shown
+            frame.moveCenter(avail.center())
+            w.move(frame.topLeft())
+    QTimer.singleShot(0, lambda: fit_log_pane(w))
+
+
+def fit_log_pane(w):
+    """Keep the Activity log compact (about 4 lines), whatever the height."""
+    total = sum(w.vsplit.sizes())
+    if total <= 220:   # not laid out yet
+        return
+    bottom = max(110, min(150, int(total * 0.16)))
+    w.vsplit.setSizes([total - bottom, bottom])
+
+
 def main():
     if sys.platform == "win32":
         # Without this, Windows groups the window under pythonw.exe and
@@ -1526,7 +1559,7 @@ def main():
     app.setFont(f)
     app.setWindowIcon(app_icon())
     w = MainWindow()
-    w.show()
+    show_fitted(w)
     QTimer.singleShot(0, lambda: bring_to_front(w))
     QTimer.singleShot(400, lambda: bring_to_front(w))  # again once the window has fully painted
     sys.exit(app.exec())
