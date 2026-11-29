@@ -972,11 +972,8 @@ class MainWindow(QMainWindow):
         self.tag_chk.setChecked(s.value("tag_mkv", "false") == "true" and self.tools["mkvpropedit"])
         self.tag_chk.setEnabled(self.tools["mkvpropedit"])
         self.dry_radio.setChecked(True)  # always start in dry run, on purpose
-        folders = s.value("folders", [])
-        if isinstance(folders, str):
-            folders = [folders]
-        for f in folders or []:
-            self._add_folder_item(f)
+        # The folder list deliberately starts empty on every launch.
+        s.remove("folders")  # drop the list older versions saved
 
     def _on_settings_changed(self, *_):
         if getattr(self, "_loading", False):
@@ -987,9 +984,6 @@ class MainWindow(QMainWindow):
         s.setValue("workers", self.workers_spin.value())
         s.setValue("remove_commentary", "true" if self.commentary_chk.isChecked() else "false")
         s.setValue("tag_mkv", "true" if self.tag_chk.isChecked() else "false")
-
-    def _save_folders(self):
-        self.settings.setValue("folders", self.folders())
 
     def _on_mode_changed(self, *_):
         self._update_remove_button()
@@ -1024,7 +1018,6 @@ class MainWindow(QMainWindow):
         d = QFileDialog.getExistingDirectory(self, "Choose a library folder", start)
         if d:
             self._add_folder_item(os.path.normpath(d))
-            self._save_folders()
             self._update_buttons()
 
     def _dropped_paths(self, mime):
@@ -1071,14 +1064,12 @@ class MainWindow(QMainWindow):
         if ignored:
             self._log(f"Ignored {len(ignored)} dropped item(s) that aren't folders or .mkv/.mp4/.avi files.")
         self.progress_lbl.setText(f"Added {added} item(s) — press Scan" if added else "Already in the list")
-        self._save_folders()
         self._update_buttons()
         ev.acceptProposedAction()
 
     def remove_folders(self):
         for it in self.folder_list.selectedItems():
             self.folder_list.takeItem(self.folder_list.row(it))
-        self._save_folders()
         self._update_buttons()
 
     # ---- tree ----------------------------------------------------------
