@@ -84,6 +84,13 @@ Do every step without asking. Commit each kind of change separately.
   - A milestone starts or is met: set its `- Status:` in `docs/MILESTONES.md`
     (`planned` | `active` | `done`) in that same commit.
   - Browser (cloud) session: push after each of these commits.
+  - **Who is working.** Several AI sessions may work on a repo at once. Before you start a
+    ticket, read its `Claimed by:` line; if another session claimed it in the last few hours,
+    pick another ticket or ask me. When you set `Status: in-progress`, add
+    `Claimed by: <tool> · <PC name, or cloud> · <YYYY-MM-DD HH:MM>` under `Blocked by:` (for
+    example `Claude Code · manly-nvme · 2026-12-04 14:05`) and commit (push, in the cloud) at
+    once. Remove the line when the ticket is done. Session log entries get a `- By:` bullet in
+    the same format.
   - Keep the exact formats the board parses (see Appendix A and B).
 
 ## 5. Docs and session end
@@ -113,7 +120,7 @@ Spec: `docs/specs/NNN-<slug>.md` (from `001`). Tickets:
 `docs/specs/NNN-<slug>/NN-<slug>.md` (from `01`, blockers first, one per file).
 Each names its milestone and affected goals. Top lines: `Status:`
 (`ready-for-agent` | `in-progress` | `done` | `wontfix`) and `Blocked by:`
-(`NN, NN` or `None`). Discussion goes under `## Comments` at the bottom.
+(`NN, NN` or `None`), plus `Claimed by:` while a session works on it. Discussion goes under `## Comments` at the bottom.
 "Publish" = write the file with `Status: ready-for-agent`. "Fetch" = read the
 file. "Close" = `Status: done`, tick criteria; closed by commit, not PR.
 
@@ -133,4 +140,4 @@ Use glossary terms; flag any contradiction with a logged decision explicitly.
   tickets live in docs/specs/" and 0002 "Decision log replaces ADRs".
 - `BACKLOG.md`: `- [source, YYYY-MM-DD] item`, newest at the top.
 - `SESSION_LOG.md`: newest at the top; each entry is `## YYYY-MM-DD: <title>`
-  followed by `- Done:`, `- Next:`, `- Blockers:` and `- Spec status:` bullets.
+  followed by `- By:`, `- Done:`, `- Next:`, `- Blockers:` and `- Spec status:` bullets.
